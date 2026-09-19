@@ -26,6 +26,9 @@ namespace LuaSTGEditorSharp
             RedirectStandardOutput = !currentApp.SubLogWindow;
         }
 
+        public override string[] ExtraEngineArgs(IAppDebugSettings settings) =>
+            settings != null && settings.SubLogWindow ? new[] { "--log-window" } : Array.Empty<string>();
+
         protected override string LogFileName => "engine.log";
     }
 }

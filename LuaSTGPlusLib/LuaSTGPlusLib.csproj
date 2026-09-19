@@ -10,10 +10,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Properties/AssemblyInfo.cs"/>
-    <Compile Remove="PluginEntry.cs"/>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LuaSTGEditorSharp.Core\LuaSTGEditorSharp.Core.csproj"/>
     <ProjectReference Include="..\LuaSTGNode.Legacy\LuaSTGNode.Legacy.csproj"/>
+    <ProjectReference Include="..\DanmakuRandomizer\DanmakuRandomizer.csproj"/>
   </ItemGroup>
 </Project>

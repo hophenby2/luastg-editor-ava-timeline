@@ -166,9 +166,10 @@ namespace LuaSTGEditorAva.Services
             }
         }
 
-        public static string Launch(string engineExe, string parameter, LinuxSettings settings)
+        public static string Launch(string engineExe, string parameter, LinuxSettings settings,
+            IEnumerable<string> extraArgs = null)
         {
-            var built = BuildLaunchInfo(engineExe, parameter, settings);
+            var built = BuildLaunchInfo(engineExe, parameter, settings, extraArgs);
             if (built.Error != null) return built.Error;
             try
             {
@@ -253,9 +254,10 @@ namespace LuaSTGEditorAva.Services
 
         public static (string Error, EngineCapture Capture) LaunchWithLog(
             string engineExe, string parameter, LinuxSettings settings,
+            IEnumerable<string> extraArgs,
             Action<string> onLine, Action<int> onExit)
         {
-            var built = BuildLaunchInfo(engineExe, parameter, settings);
+            var built = BuildLaunchInfo(engineExe, parameter, settings, extraArgs);
             if (built.Error != null) return (built.Error, null);
             built.StartInfo.RedirectStandardOutput = true;
             built.StartInfo.RedirectStandardError = true;
@@ -286,7 +288,8 @@ namespace LuaSTGEditorAva.Services
             public bool Native;
         }
 
-        private static LaunchPlan BuildLaunchInfo(string engineExe, string parameter, LinuxSettings settings)
+        private static LaunchPlan BuildLaunchInfo(string engineExe, string parameter, LinuxSettings settings,
+            IEnumerable<string> extraArgs = null)
         {
             if (string.IsNullOrEmpty(engineExe) || !File.Exists(engineExe))
                 return new LaunchPlan { Error = "LuaSTG executable path is not set or missing (Settings/Compiler)." };
@@ -331,6 +334,13 @@ namespace LuaSTGEditorAva.Services
             }
 
             psi.ArgumentList.Add(parameter);
+            if (extraArgs != null)
+            {
+                foreach (string arg in extraArgs)
+                {
+                    if (!string.IsNullOrEmpty(arg)) psi.ArgumentList.Add(arg);
+                }
+            }
             if (!native)
                 SilenceWineNoise(psi);
             return new LaunchPlan { StartInfo = psi, Native = native };

@@ -48,7 +48,7 @@ namespace LuaSTGEditorAva
         private DocumentSession session;
         private readonly List<DocumentSession> sessions = new List<DocumentSession>();
         private DispatcherTimer autoSaveTimer;
-        private readonly DiscordPresence discord = new DiscordPresence();        private PluginToolbox toolbox;
+        private readonly DiscordPresence discord = new DiscordPresence();        private AbstractToolbox toolbox;
         private TreeNode clipBoard;
         private CommandTypeFac insertState = new AfterFac();
         private Button insAfterButton;
@@ -1233,7 +1233,9 @@ namespace LuaSTGEditorAva
                         AppendDebugLog("(previous engine detached)");
                 }
                 WineRunner.EngineCapture capture = null;
-                var launched = WineRunner.LaunchWithLog(engineExe, parameter, settings,
+                string[] extraArgs = PluginHandler.Plugin?.Execution?.ExtraEngineArgs(settings)
+                    ?? Array.Empty<string>();
+                var launched = WineRunner.LaunchWithLog(engineExe, parameter, settings, extraArgs,
                     line => EngineLog(line),
                     code =>
                     {
@@ -1499,11 +1501,17 @@ namespace LuaSTGEditorAva
             }
         }
 
+        public void ReloadToolbox()
+        {
+            toolbox = null;
+            EnsureToolbox();
+        }
+
         private void EnsureToolbox()
         {
             if (toolbox != null) return;            try
             {
-                toolbox = new PluginToolbox(this);
+                toolbox = PluginHandler.Plugin?.GetToolbox(this) ?? new PluginToolbox(this);
                 var views = toolbox.ToolboxTabs.Select(t => new ToolboxTabView
                 {
                     Header = t.Header,
@@ -1632,6 +1640,14 @@ namespace LuaSTGEditorAva
             new DanmakuRandomizerPluginTool()
         };
 
+        private static IEnumerable<PluginTool> CurrentPluginTools()
+        {
+            PluginTool[] fromPlugin = PluginHandler.Plugin?.PluginTools;
+            return fromPlugin != null && fromPlugin.Length > 0
+                ? fromPlugin
+                : pluginTools;
+        }
+
         // Library Tools is temporarily hidden until its behavior can be verified.
         private static readonly bool EnableLibraryTools = false;
 
@@ -1642,7 +1658,7 @@ namespace LuaSTGEditorAva
             parent.Items.Clear();
             parent.IsVisible = EnableLibraryTools;
             if (!EnableLibraryTools) return;
-            foreach (PluginTool tool in pluginTools)
+            foreach (PluginTool tool in CurrentPluginTools())
             {
                 PluginTool captured = tool;
                 var item = new MenuItem { Header = captured.Name };

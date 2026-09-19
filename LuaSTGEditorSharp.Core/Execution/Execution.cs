@@ -37,6 +37,8 @@ namespace LuaSTGEditorSharp.Execution
 
         public abstract void BeforeRun(ExecutionConfig config);
 
+        public virtual string[] ExtraEngineArgs(IAppDebugSettings settings) => Array.Empty<string>();
+
         public virtual void Run(Logger logger, Action end)
         {
             if (LSTGInstance == null || LSTGInstance.HasExited)

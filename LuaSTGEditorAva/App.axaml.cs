@@ -20,6 +20,11 @@ namespace LuaSTGEditorAva
             EditorAppContext.CurrentSettings = LinuxSettings.Instance;
             EditorAppContext.CurrentDebugSettings = LinuxSettings.Instance;
             DocumentSession.EnsureInitialized();
+            var pluginEntry = VersionPlugins.Create(LinuxSettings.Instance.TargetLSTGVersion);
+            if (pluginEntry != null)
+            {
+                LuaSTGEditorSharp.Plugin.PluginHandler.RegisterPlugin(pluginEntry);
+            }
             AvaloniaInputSelector.Register(new AvaloniaInputRegistry());
             AvaloniaInputSelector.AfterRegister();
             ThemeManager.Apply(LinuxSettings.Instance.CurrentTheme);

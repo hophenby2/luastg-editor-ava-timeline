@@ -8,6 +8,7 @@ using Avalonia;
 using LuaSTGEditorAva.Services;
 using LuaSTGEditorSharp.Plugin;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System;
@@ -16,6 +17,43 @@ namespace LuaSTGEditorAva.Dialogs
     public sealed class SettingsDialog : Window
     {
         private readonly LinuxSettings settings = LinuxSettings.Instance;
+        private bool suppressVersionEvent;
+
+        private void ApplyTargetVersion(string id)
+        {
+            settings.TargetLSTGVersion = id;
+            AbstractPluginEntry entry = VersionPlugins.Create(id);
+            if (entry != null) PluginHandler.RegisterPlugin(entry);
+            (Owner as MainWindow)?.ReloadToolbox();
+        }
+
+        private void UpdateVersionDetection(string path, TextBlock versionLabel,
+            ComboBox version, TextBlock detected)
+        {
+            var found = EngineVersionDetector.Detect(path);
+            if (found == null)
+            {
+                versionLabel.IsVisible = true;
+                version.IsVisible = true;
+                detected.Text = !string.IsNullOrEmpty(path) && File.Exists(path)
+                    ? "No version info found — pick the version manually."
+                    : "";
+                return;
+            }
+            versionLabel.IsVisible = false;
+            version.IsVisible = false;
+            detected.Text = string.IsNullOrEmpty(found.Value.Version)
+                ? $"Target: {found.Value.Product} (detected)"
+                : $"Target: {found.Value.Product} v{found.Value.Version} (detected)";
+            if (!string.Equals(settings.TargetLSTGVersion, found.Value.Id,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyTargetVersion(found.Value.Id);
+                suppressVersionEvent = true;
+                version.SelectedValue = found.Value.Id;
+                suppressVersionEvent = false;
+            }
+        }
 
         public SettingsDialog(int tabIndex = 0)
         {
@@ -108,8 +146,48 @@ namespace LuaSTGEditorAva.Dialogs
             row++;
 
             AddPathRow(grid, row++, "Zip executable", "ZipExecutablePath", "7z executable|7z*");
+            var versionLabel = new TextBlock
+            {
+                Text = "Target LuaSTG version",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(versionLabel, row);
+            Grid.SetColumn(versionLabel, 0);
+            grid.Children.Add(versionLabel);
+            var version = new ComboBox
+            {
+                ItemsSource = VersionPlugins.All,
+                SelectedValueBinding = new Binding("Id"),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            version.SelectedValue = settings.TargetLSTGVersion;
+            version.SelectionChanged += (sender, e) =>
+            {
+                if (suppressVersionEvent) return;
+                if (version.SelectedValue is string id && !string.IsNullOrEmpty(id))
+                    ApplyTargetVersion(id);
+            };
+            Grid.SetRow(version, row);
+            Grid.SetColumn(version, 1);
+            Grid.SetColumnSpan(version, 2);
+            grid.Children.Add(version);
+            row++;
             AddLabelRow(grid, row, "LuaSTG executable");
-            AddPathRow(grid, row++, null, "LuaSTGExecutablePath", "LuaSTG executable|*");
+            var detected = new TextBlock
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = 0.6
+            };
+            AddPathRow(grid, row++, null, "LuaSTGExecutablePath", "LuaSTG executable|*",
+                onChanged: path => UpdateVersionDetection(path, versionLabel, version, detected));
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetRow(detected, row);
+            Grid.SetColumn(detected, 1);
+            Grid.SetColumnSpan(detected, 2);
+            grid.Children.Add(detected);
+            row++;
+            Opened += (sender, e) =>
+                UpdateVersionDetection(settings.LuaSTGExecutablePath, versionLabel, version, detected);
             AddLabelRow(grid, row, "Game runner (Wine/Proton)");
             var runner = new ComboBox
             {
@@ -300,13 +378,18 @@ namespace LuaSTGEditorAva.Dialogs
             grid.Children.Add(box);
         }
 
-        private void AddPathRow(Grid grid, int row, string label, string property, string filterDescription, bool folder = false)
+        private void AddPathRow(Grid grid, int row, string label, string property, string filterDescription,
+            bool folder = false, Action<string> onChanged = null)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             if (label != null) AddLabelRow(grid, row, label);
             var box = new TextBox();
             box.Bind(TextBox.TextProperty,
                 new Binding(property) { Source = settings, Mode = BindingMode.TwoWay });
+            box.TextChanged += (sender, e) =>
+            {
+                try { onChanged?.Invoke(box.Text); } catch { }
+            };
             Grid.SetRow(box, row);
             Grid.SetColumn(box, 1);
             grid.Children.Add(box);

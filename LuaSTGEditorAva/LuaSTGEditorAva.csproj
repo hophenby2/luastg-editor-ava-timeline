@@ -17,6 +17,11 @@
     <TrimmerRootAssembly Include="LstgHeadless"/>
     <TrimmerRootAssembly Include="DanmakuRandomizer"/>
     <TrimmerRootAssembly Include="LuaSTGEditorAva"/>
+    <TrimmerRootAssembly Include="LuaSTGFluxLib"/>
+    <TrimmerRootAssembly Include="LuaSTGPlusLib"/>
+    <TrimmerRootAssembly Include="LuaSTGSubLib"/>
+    <TrimmerRootAssembly Include="LuaSTGEvoLib"/>
+    <TrimmerRootAssembly Include="LuaSTGXLib.Legacy"/>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.22"/>
@@ -44,5 +49,20 @@
     <ProjectReference Include="..\LuaSTGNode.Legacy\LuaSTGNode.Legacy.csproj"/>
     <ProjectReference Include="..\LstgHeadless\LstgHeadless.csproj"/>
     <ProjectReference Include="..\DanmakuRandomizer\DanmakuRandomizer.csproj"/>
+    <ProjectReference Include="..\LuaSTGFluxLib\LuaSTGFluxLib.csproj">
+      <Aliases>fluxlib</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\LuaSTGPlusLib\LuaSTGPlusLib.csproj">
+      <Aliases>pluslib</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\LuaSTGSubLib\LuaSTGSubLib.csproj">
+      <Aliases>sublib</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\LuaSTGEvoLib\LuaSTGEvoLib.csproj">
+      <Aliases>evolib</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\LuaSTGXLib.Legacy\LuaSTGXLib.Legacy.csproj">
+      <Aliases>xlib</Aliases>
+    </ProjectReference>
   </ItemGroup>
 </Project>

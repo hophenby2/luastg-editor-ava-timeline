@@ -42,6 +42,7 @@ namespace LuaSTGEditorAva.Services
         public bool IgnoreTHLibWarn { get; set; }
         public string ZipExecutablePath { get; set; } = "7zz";
         public string LuaSTGExecutablePath { get; set; } = "";
+        public string TargetLSTGVersion { get; set; } = "LuaSTG Flux";
         public string GameRunner { get; set; } = "auto";
         public string CustomRunnerCommand { get; set; } = "%command%";
         public string EditorOutputName { get; set; } = "_editor_output.lua";

@@ -25,7 +25,7 @@ namespace LuaSTGEditorSharp
 
         public override IInputWindowSelectorRegister GetInputWindowSelectorRegister()
         {
-            return new Windows.Input.InputWindowSelectorRegister();
+            return null;
         }
 
         public override AbstractToolbox GetToolbox(IMainWindow mw)
@@ -45,7 +45,7 @@ namespace LuaSTGEditorSharp
 
         public override IViewDefinition GetViewDefinitionWindow(DocumentData document)
         {
-            return new ViewDefinition(document);
+            return null;
         }
 
         public override Type[] StageNodeType
