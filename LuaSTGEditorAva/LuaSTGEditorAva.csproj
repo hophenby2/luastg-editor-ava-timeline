@@ -31,6 +31,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
   </ItemGroup>
   <ItemGroup>
+    <Content Include="NativeDebug/*.py;NativeDebug/*.lua" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets/*.png"/>
     <EmbeddedResource Include="Assets/ToolbarIcons/*.png" Link="ToolbarIcons\%(Filename)%(Extension)"/>
     <EmbeddedResource Include="Assets/Icons/AppIcon.png" Link="AppIcon.png"/>

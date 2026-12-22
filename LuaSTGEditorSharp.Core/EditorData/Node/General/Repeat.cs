@@ -98,6 +98,8 @@ namespace LuaSTGEditorSharp.EditorData.Node.General
                 {
                     yield return a;
                 }
+                // 采样副本在步进前记录本轮使用的值，不额外占用 Lua 行号。
+                if (GlobalCompileData.SpellPreviewFilter != null) yield return "--[[ava:step]] ";
                 yield return sp + eres + " end end\n";
             }
         }

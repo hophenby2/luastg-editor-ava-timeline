@@ -8,6 +8,7 @@
   <Window.Resources>
     <conv:PackUriToBitmapConverter x:Key="IconConverter" />
     <conv:TreeNodeToBitmapConverter x:Key="NodeIconConverter" />
+    <conv:BanStateToOpacityConverter x:Key="BanOpacityConverter" />
   </Window.Resources>
 
   <DockPanel>
@@ -65,6 +66,7 @@
       <MenuItem Header="_Compile">
         <MenuItem Name="RunMenu" Header="_Run" />
         <MenuItem Name="ScDebugMenu" Header="_Test spell card" />
+        <MenuItem Name="SpellTimelineMenu" Header="符卡控制器…" Click="SpellTimeline_Click" />
         <MenuItem Name="StageDebugMenu" Header="_Test from scene node" />
         <MenuItem Name="PackMenu" Header="_Pack project" />
       </MenuItem>
@@ -218,13 +220,14 @@
           <TreeView.ContextMenu>
             <ContextMenu>
               <MenuItem Header="Edit..." Click="EditNode_Click" />
+              <MenuItem Name="SpellTimelineContext" Header="符卡控制器…" Click="SpellTimeline_Click" />
               <Separator />
               <MenuItem Header="Cut" Click="Cut_Click" />
               <MenuItem Header="Copy" Click="Copy_Click" />
               <MenuItem Header="Paste" Click="Paste_Click" />
               <MenuItem Header="Delete" Click="Delete_Click" />
               <Separator />
-              <MenuItem Header="Switch Ban" Click="Ban_Click" />
+              <MenuItem Name="BanContextMenu" Header="Switch Ban" Click="Ban_Click" />
               <MenuItem Header="Fold Tree" Click="Fold_Click" />
               <MenuItem Header="Unfold Tree" Click="Unfold_Click" />
               <MenuItem Header="Go to Definition" Click="GoToDef_Click" />
@@ -237,6 +240,7 @@
             <Style Selector="TreeViewItem">
               <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
               <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+              <Setter Property="Opacity" Value="{Binding IsBanned, Converter={StaticResource BanOpacityConverter}}" />
             </Style>
             <Style Selector="TreeView.compact TreeViewItem">
               <Setter Property="MinHeight" Value="20" />
@@ -250,6 +254,7 @@
                 <Image Source="{Binding ., Converter={StaticResource NodeIconConverter}}"
                        Width="16" Height="16" />
                 <TextBlock Text="{Binding ScreenString}" />
+                <TextBlock Text="[已禁用]" IsVisible="{Binding IsBanned}" />
               </StackPanel>
             </TreeDataTemplate>
           </TreeView.ItemTemplate>

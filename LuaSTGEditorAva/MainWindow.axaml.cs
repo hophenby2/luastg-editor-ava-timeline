@@ -43,7 +43,8 @@ namespace LuaSTGEditorAva
 
     public partial class MainWindow : Window, IMainWindow
     {
-        private static readonly string VersionName = $"LuaSTG Editor Ava v{AppVersion.Current} {AppVersion.PlatformSuffix}";
+        private static readonly string VersionName = $"LuaSTG Editor Ava v{AppVersion.Current} {AppVersion.PlatformSuffix}"
+            + (string.IsNullOrEmpty(MacPlatform.BuildIdentifier) ? "" : " · " + MacPlatform.BuildIdentifier);
 
         private DocumentSession session;
         private readonly List<DocumentSession> sessions = new List<DocumentSession>();
@@ -111,6 +112,10 @@ namespace LuaSTGEditorAva
             this.FindControl<MenuItem>("RefreshPresetMenu").Click += (sender, args) => RefreshPresetList();
             this.FindControl<MenuItem>("RunMenu").Click += (sender, args) => PackProject(run: true);
             this.FindControl<MenuItem>("ScDebugMenu").Click += ScDebug_Click;
+            bool hasTimeline = OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
+            this.FindControl<MenuItem>("SpellTimelineMenu").IsVisible = hasTimeline;
+            if (this.FindControl<MenuItem>("SpellTimelineContext") is MenuItem timelineContext)
+                timelineContext.IsVisible = hasTimeline;
             this.FindControl<MenuItem>("StageDebugMenu").Click += StageDebug_Click;
             this.FindControl<MenuItem>("PackMenu").Click += (sender, args) => PackProject(run: false);
             this.FindControl<MenuItem>("FileFolderMenu").Click += FileFolder_Click;
@@ -124,6 +129,7 @@ namespace LuaSTGEditorAva
             this.FindControl<MenuItem>("EditorSettingsMenu").Click += (sender, args) => OpenSettings(3);
             this.FindControl<MenuItem>("AboutMenu").Click += About_Click;
             BuildToolbar();
+            ConfigureMacShortcuts();
             try
             {
                 var asm = typeof(MainWindow).Assembly;
@@ -152,7 +158,7 @@ namespace LuaSTGEditorAva
             var tree = this.FindControl<TreeView>("DocTree");
             tree.AddHandler(DragDrop.DropEvent, DocTree_Drop);
             tree.AddHandler(DragDrop.DragOverEvent, DocTree_DragOver);
-            tree.PointerPressed += DocTree_PointerPressed;
+            tree.AddHandler(InputElement.PointerPressedEvent, DocTree_PointerPressed, RoutingStrategies.Tunnel);
             tree.PointerMoved += DocTree_PointerMoved;
             tree.PointerReleased += (sender, e) => { dragNode = null; dragStartPoint = null; };
             DragDrop.SetAllowDrop(tree, true);
@@ -528,10 +534,14 @@ namespace LuaSTGEditorAva
             var file = await this.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Save project",
-                SuggestedFileName = session.Document.DocName,
+                SuggestedFileName = OperatingSystem.IsMacOS()
+                    ? Path.GetFileNameWithoutExtension(session.Document.RawDocName)
+                    : Path.ChangeExtension(session.Document.RawDocName, session.Document.Extension),
+                DefaultExtension = session.Document.Extension.TrimStart('.'),
+                ShowOverwritePrompt = true,
                 FileTypeChoices = new[]
                 {
-                    new FilePickerFileType("LuaSTG project") { Patterns = new[] { "*.lstges", "*.lstgproj" } },
+                    new FilePickerFileType("LuaSTG project") { Patterns = new[] { "*" + session.Document.Extension } },
                     new FilePickerFileType("All files") { Patterns = new[] { "*" } }
                 }
             });
@@ -562,7 +572,11 @@ namespace LuaSTGEditorAva
             var file = await this.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Save compiled lua",
-                SuggestedFileName = Path.ChangeExtension(session.Document.DocName, ".lua"),
+                SuggestedFileName = OperatingSystem.IsMacOS()
+                    ? Path.GetFileNameWithoutExtension(session.Document.RawDocName)
+                    : Path.ChangeExtension(session.Document.RawDocName, ".lua"),
+                DefaultExtension = "lua",
+                ShowOverwritePrompt = true,
                 FileTypeChoices = new[]
                 {
                     new FilePickerFileType("Lua") { Patterns = new[] { "*.lua" } },
@@ -572,8 +586,9 @@ namespace LuaSTGEditorAva
             if (file == null) return;
             try
             {
-                if (TestError()) return;
-                session.Document.GatherCompileInfo(LinuxSettings.Instance);
+                if (TestError(packing: false)) return;
+                // Exporting Lua does not require an installed game engine.
+                session.Document.GatherCompileInfo(session.Settings);
                 session.SaveCode(file.Path.LocalPath);
                 SetStatus($"Wrote lua: {file.Path.LocalPath}");
             }
@@ -835,9 +850,15 @@ namespace LuaSTGEditorAva
         {
             TreeNode selected = SelectedNode;
             if (selected == null) return;
+            if (!selected.CanLogicallyBeBanned())
+            {
+                SetStatus("此节点不能禁用。");
+                return;
+            }
             try
             {
                 selected.IsBanned_InvokeCommand = !selected.IsBanned;
+                SetStatus($"{(selected.IsBanned ? "已禁用" : "已启用")}节点：{selected.ScreenString}");
             }
             catch (Exception ex)
             {
@@ -1105,12 +1126,12 @@ namespace LuaSTGEditorAva
         }
 
 
-        private bool TestError()
+        private bool TestError(bool packing = true)
         {
             try
             {
                 var settings = LinuxSettings.Instance;
-                if (session?.Document != null && settings.UseFolderPacking)
+                if (packing && session?.Document != null && settings.UseFolderPacking)
                 {
                     string docDir = Path.GetDirectoryName(session.Document.DocPath);
                     session.Document.GatherCompileInfo(settings);
@@ -1139,6 +1160,12 @@ namespace LuaSTGEditorAva
 
         private void PackProject(bool run, TreeNode scDebugger = null, TreeNode stageDebugger = null)
         {
+            if ((OperatingSystem.IsMacOS() && (!run || LinuxSettings.Instance.UseBossRushMacDebug)) ||
+                (OperatingSystem.IsWindows() && LinuxSettings.Instance.UseBundledSub))
+            {
+                _ = RunBossRushNativeAsync(run, scDebugger, stageDebugger);
+                return;
+            }
             if (session?.Document == null)
             {
                 SetStatus("No document open.");
@@ -1291,6 +1318,27 @@ namespace LuaSTGEditorAva
             }
         }
 
+        private async void SpellTimeline_Click(object sender, RoutedEventArgs e)
+        {
+            if (nativeDebugPreparing) { SetStatus("请等当前调试准备完成。"); return; }
+            if (session?.Document == null) { SetStatus("请先打开包含符卡的工程。"); return; }
+            try
+            {
+                var document = session.Document;
+                TreeNode selected = SelectedNode;
+                var catalog = await SpellTimeline.Catalog.LoadAsync(document, sessions.Select(s => s.Document));
+                if (session?.Document != document) return;
+                if (catalog.Spells.Count == 0) { SetStatus("当前工程没有已启用的符卡。"); return; }
+                while (selected != null && !catalog.Spells.Contains(selected)) selected = selected.Parent;
+                await new SpellTimelineWindow(catalog, selected, AppendDebugLog).ShowDialog(this);
+            }
+            catch (Exception error)
+            {
+                AppendDebugLog(error.ToString());
+                EditorAppContext.Dialogs.ShowError(error.Message, "无法打开符卡控制器");
+            }
+        }
+
         private void ScDebug_Click(object sender, RoutedEventArgs e)
         {
             TreeNode t = SelectedNode;
@@ -1300,12 +1348,21 @@ namespace LuaSTGEditorAva
                     break;
                 t = t.Parent;
             }
+            if (t == null) { SetStatus("请先选择一个符卡节点，或符卡内的节点。"); return; }
             PackProject(run: true, scDebugger: t);
         }
 
         private void StageDebug_Click(object sender, RoutedEventArgs e)
         {
-            PackProject(run: true, stageDebugger: SelectedNode);
+            TreeNode t = SelectedNode;
+            while (t != null)
+            {
+                if (PluginHandler.Plugin != null && PluginHandler.Plugin.MatchStageNodeTypes(t.GetType()))
+                    break;
+                t = t.Parent;
+            }
+            if (t == null) { SetStatus("请先选择一个场景节点，或场景内的节点。"); return; }
+            PackProject(run: true, stageDebugger: t);
         }
 
 
@@ -1325,6 +1382,13 @@ namespace LuaSTGEditorAva
         {
             try
             {
+                if (OperatingSystem.IsMacOS() || (OperatingSystem.IsWindows() && LinuxSettings.Instance.UseBundledSub))
+                {
+                    string folder = Path.GetFullPath(LinuxSettings.Instance.FolderModOutputDirectory);
+                    Directory.CreateDirectory(folder);
+                    OpenWithShell(folder);
+                    return;
+                }
                 string exe = LinuxSettings.Instance.LuaSTGExecutablePath;
                 if (string.IsNullOrEmpty(exe))
                 {
@@ -1351,8 +1415,8 @@ namespace LuaSTGEditorAva
             if (selected == null || session?.Document == null) return;
             try
             {
-                if (TestError()) return;
-                session.Document.GatherCompileInfo(LinuxSettings.Instance);
+                if (TestError(packing: false)) return;
+                session.Document.GatherCompileInfo(session.Settings);
                 var dialog = new CodePreviewDialog("Code preview",
                     string.Concat(selected.ToLua(0)));
                 _ = dialog.ShowDialog(this);
@@ -1411,6 +1475,13 @@ namespace LuaSTGEditorAva
             AddToolButton(strip, "pack.png", "Pack Project", (s, e) => PackProject(run: false));
             AddToolButton(strip, "run.png", "Run Project", (s, e) => PackProject(run: true));
             AddToolButton(strip, "debugsc.png", "Test SpellCard", (s, e) => ScDebug_Click(s, null));
+            if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
+            {
+                var timeline = new Button { Content = "符卡控制器", Padding = new Thickness(8, 3), Margin = new Thickness(0) };
+                ToolTip.SetTip(timeline, "选择符卡，设置种子和自机位置，逐帧检查弹幕");
+                timeline.Click += SpellTimeline_Click;
+                strip.Children.Add(timeline);
+            }
             AddToolButton(strip, "debugstage.png", "Test Stage Node", (s, e) => StageDebug_Click(s, null));
             AddToolSeparator(strip);
             insAfterButton = AddInsertButton(strip, "down.png", "Insert After (Alt+Down)",
@@ -1702,6 +1773,7 @@ namespace LuaSTGEditorAva
         {
             TreeNode node = SelectedNode;
             this.FindControl<ListBox>("AttrList").ItemsSource = node?.attributes;
+            RefreshBanActions();
             Title = session?.Document == null
                 ? VersionName
                 : $"{VersionName} - {session.Document.RawDocName}";
@@ -1714,8 +1786,14 @@ namespace LuaSTGEditorAva
                 var props = e.GetCurrentPoint(this.FindControl<TreeView>("DocTree")).Properties;
                 if (props.IsRightButtonPressed)
                 {
-                    if ((e.Source as Control)?.DataContext is TreeNode node)
-                        this.FindControl<TreeView>("DocTree").SelectedItem = node;
+                    var source = e.Source as Visual;
+                    var item = source as TreeViewItem ?? source?.GetVisualAncestors().OfType<TreeViewItem>().FirstOrDefault();
+                    // 先选中右键所在行，再让菜单打开，避免操作之前选中的节点。
+                    if (item?.DataContext is TreeNode node)
+                        Reveal(node);
+                    else
+                        this.FindControl<TreeView>("DocTree").SelectedItem = null;
+                    RefreshBanActions();
                 }
                 else if (props.IsLeftButtonPressed)
                 {
@@ -1867,18 +1945,26 @@ namespace LuaSTGEditorAva
                 object focused = FocusManager?.GetFocusedElement();
                 bool typing = focused is TextBox;
                 var mod = e.KeyModifiers;
+                bool primary = mod.HasFlag(KeyModifiers.Control) ||
+                    (OperatingSystem.IsMacOS() && mod.HasFlag(KeyModifiers.Meta));
                 switch (e.Key)
                 {
-                    case Key.N when mod.HasFlag(KeyModifiers.Control):
+                    case Key.N when primary:
                         New_Click(this, null); return true;
-                    case Key.O when mod.HasFlag(KeyModifiers.Control):
+                    case Key.O when primary:
                         Open_Click(this, null); return true;
-                    case Key.S when mod.HasFlag(KeyModifiers.Control):
+                    case Key.S when primary && mod.HasFlag(KeyModifiers.Shift):
+                        SaveAs_Click(this, null); return true;
+                    case Key.S when primary:
                         Save_Click(this, null); return true;
-                    case Key.Z when mod.HasFlag(KeyModifiers.Control):
-                        Undo_Click(this, null); return true;
-                    case Key.Y when mod.HasFlag(KeyModifiers.Control):
+                    case Key.Z when primary && mod.HasFlag(KeyModifiers.Shift) && !typing:
                         Redo_Click(this, null); return true;
+                    case Key.Z when primary && !typing:
+                        Undo_Click(this, null); return true;
+                    case Key.Y when primary && !typing:
+                        Redo_Click(this, null); return true;
+                    case Key.W when primary:
+                        Close_Click(this, null); return true;
                     case Key.F5:
                         Refresh_Click(this, null); return true;
                     case Key.Down when mod.HasFlag(KeyModifiers.Alt):
@@ -1889,13 +1975,14 @@ namespace LuaSTGEditorAva
                         SetInsertState(new ChildFac()); return true;
                     case Key.Left when mod.HasFlag(KeyModifiers.Alt):
                         SetInsertState(new ParentFac()); return true;
+                    case Key.Back when OperatingSystem.IsMacOS() && !typing:
                     case Key.Delete when !typing:
                         Delete_Click(this, null); return true;
-                    case Key.X when mod.HasFlag(KeyModifiers.Control) && !typing:
+                    case Key.X when primary && !typing:
                         Cut_Click(this, null); return true;
-                    case Key.C when mod.HasFlag(KeyModifiers.Control) && !typing:
+                    case Key.C when primary && !typing:
                         Copy_Click(this, null); return true;
-                    case Key.V when mod.HasFlag(KeyModifiers.Control) && !typing:
+                    case Key.V when primary && !typing:
                         Paste_Click(this, null); return true;
                     default:
                         return false;
@@ -2019,6 +2106,19 @@ namespace LuaSTGEditorAva
             RefreshPreview();
             RefreshMessages();
             RefreshDocStrip();
+            RefreshBanActions();
+        }
+
+        private void RefreshBanActions()
+        {
+            TreeNode node = SelectedNode;
+            foreach (string name in new[] { "BanMenu", "BanContextMenu" })
+            {
+                var menu = this.FindControl<MenuItem>(name);
+                if (menu == null) continue;
+                menu.IsEnabled = node?.CanLogicallyBeBanned() == true;
+                menu.Header = node?.IsBanned == true ? "Switch Ban (启用节点)" : "Switch Ban (禁用节点)";
+            }
         }
 
         private void AppendDebugLog(string line)

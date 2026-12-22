@@ -568,7 +568,7 @@ namespace LuaSTGEditorSharp.EditorData
             {
                 foreach (TreeNode t in GetLogicalChildren())
                 {
-                    if (!t.isBanned)
+                    if (!t.isBanned && (GlobalCompileData.SpellPreviewFilter?.Invoke(t) ?? true))
                     {
                         foreach (var a in t.ToLua(spacing))
                         {

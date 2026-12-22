@@ -138,6 +138,19 @@ namespace LuaSTGEditorAva.Dialogs
             grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
             int row = 0;
 
+            if (OperatingSystem.IsWindows())
+            {
+                AddCheckRow(grid, row++, "使用内置 LuaSTG Sub 调试并打包到文件夹", "UseBundledSub");
+                AddPathRow(grid, row++, "文件夹 mod 输出目录", "FolderModOutputDirectory", null, folder: true);
+            }
+            if (OperatingSystem.IsMacOS())
+            {
+                AddPathRow(grid, row++, "文件夹 mod 输出目录", "FolderModOutputDirectory", null, folder: true);
+                AddCheckRow(grid, row++, "使用 Mac 原生引擎调试（Metal）", "UseBossRushMacDebug");
+                AddCheckRow(grid, row++, "使用内置精简调试库（推荐）", "UseLiteMacRuntime");
+                AddPathRow(grid, row++, "外部完整库（可选） Boss Rush HD / macos", "BossRushMacDirectory", null, folder: true);
+            }
+
             var batch = BoundCheck("Use batch packing", "BatchPacking");
             Grid.SetRow(batch, row);
             Grid.SetColumnSpan(batch, 3);

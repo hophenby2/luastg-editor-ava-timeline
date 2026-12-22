@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>LuaSTG Editor Ava</string>
+  <key>CFBundleDisplayName</key><string>LuaSTG Editor Ava</string>
+  <key>CFBundleIdentifier</key><string>org.luastg.editor.ava</string>
+  <key>CFBundleExecutable</key><string>LuaSTGEditorAva</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.78.3</string>
+  <key>CFBundleVersion</key><string>0.78.3</string>
+  <key>CFBundleIconFile</key><string>AppIcon.icns</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>LuaSTG Editor Sharp Document</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key><array><string>lstges</string><string>lstgproj</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>

@@ -1,0 +1,58 @@
+name: Timeline release checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and extract Windows x64
+        shell: pwsh
+        run: |
+          python -B packaging/runtimes.py windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -Path artifacts/windows/*.zip -DestinationPath "$env:RUNNER_TEMP/Ava Test"
+      - name: Test editor, runtime layout and mod export
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP/Ava Test/LuaSTG-Editor-Ava-Sub-win-x64"
+          python -c "import ctypes, pathlib as p; assert all(p.Path('Sub', f).is_file() for f in ['LuaSTGSub.exe','ava/root.lua','ava/parameters.lua','ava/timeline.lua','packages/thlib-scripts/THlib.lua','plugins/plugins.json','packages/thlib-resources/THlib/music/spellcard.ogg']); assert ctypes.CDLL(str(p.Path('Sub/ava-zlib.dll').resolve())).compressBound(1024) >= 1024"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($argsList in @('--smoke-test','--pack-mod "Templates\Timeline Demo.lstges"')) {
+            $proc = Start-Process -FilePath .\LuaSTGEditorAva.exe -ArgumentList $argsList -Wait -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
+            Get-Content out.log,err.log
+            if ($proc.ExitCode -ne 0) { throw "Editor exited with $($proc.ExitCode)" }
+          }
+          if (!(Test-Path Sub/mod/AvaTimelineDemo/root.lua) -or !(Test-Path Sub/mod/AvaTimelineDemo/_editor_output.lua)) {
+            throw 'Demo mod missing'
+          }
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build Apple Silicon, verify archived signatures and test editor
+        run: |
+          bash packaging/macos/build.sh osx-arm64
+          ditto -xk artifacts/macos/osx-arm64/*.zip "$RUNNER_TEMP/Ava Test"
+          app="$RUNNER_TEMP/Ava Test/LuaSTG Editor Ava.app"
+          codesign --verify --deep --strict "$app"
+          test -x "$app/Contents/Helpers/LuaSTG Native Debug.app/Contents/MacOS/LuaSTGNativeDebug"
+          "$app/Contents/MacOS/LuaSTGEditorAva" --smoke-test
+          "$app/Contents/MacOS/LuaSTGEditorAva" --pack-mod "$app/Contents/MacOS/Templates/Timeline Demo.lstges" "$RUNNER_TEMP/mod"
+          test -s "$RUNNER_TEMP/mod/AvaTimelineDemo/_editor_output.lua"

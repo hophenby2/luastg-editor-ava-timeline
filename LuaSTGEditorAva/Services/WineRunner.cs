@@ -32,6 +32,15 @@ namespace LuaSTGEditorAva.Services
                 if (read >= 4 && magic[0] == 0x7F && magic[1] == (byte)'E'
                     && magic[2] == (byte)'L' && magic[3] == (byte)'F')
                     return EngineBinaryKind.Native;
+                if (OperatingSystem.IsMacOS() && read == 4)
+                {
+                    uint signature = ((uint)magic[0] << 24) | ((uint)magic[1] << 16)
+                        | ((uint)magic[2] << 8) | magic[3];
+                    // Thin 32/64-bit Mach-O and universal/fat binaries, both byte orders.
+                    if (signature is 0xFEEDFACE or 0xCEFAEDFE or 0xFEEDFACF or 0xCFFAEDFE
+                        or 0xCAFEBABE or 0xBEBAFECA or 0xCAFEBABF or 0xBFBAFECA)
+                        return EngineBinaryKind.Native;
+                }
                 if (read >= 2 && magic[0] == (byte)'#' && magic[1] == (byte)'!')
                     return EngineBinaryKind.Native;
             }
@@ -245,6 +254,17 @@ namespace LuaSTGEditorAva.Services
                 detached = true;
             }
 
+            public void Stop()
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
+
+            public async System.Threading.Tasks.Task StopAsync()
+            {
+                Stop();
+                await process.WaitForExitAsync();
+            }
+
             public void Dispose()
             {
                 Detach();
@@ -259,13 +279,19 @@ namespace LuaSTGEditorAva.Services
         {
             var built = BuildLaunchInfo(engineExe, parameter, settings, extraArgs);
             if (built.Error != null) return (built.Error, null);
-            built.StartInfo.RedirectStandardOutput = true;
-            built.StartInfo.RedirectStandardError = true;
-            built.StartInfo.StandardOutputEncoding = Encoding.UTF8;
-            built.StartInfo.StandardErrorEncoding = Encoding.UTF8;
+            return LaunchWithLog(built.StartInfo, onLine, onExit);
+        }
+
+        public static (string Error, EngineCapture Capture) LaunchWithLog(
+            ProcessStartInfo startInfo, Action<string> onLine, Action<int> onExit)
+        {
+            startInfo.RedirectStandardOutput = true;
+            startInfo.RedirectStandardError = true;
+            startInfo.StandardOutputEncoding = Encoding.UTF8;
+            startInfo.StandardErrorEncoding = Encoding.UTF8;
             try
             {
-                var process = new Process { StartInfo = built.StartInfo, EnableRaisingEvents = true };
+                var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
                 var capture = new EngineCapture(process, onLine, onExit);
                 if (!process.Start())
                 {

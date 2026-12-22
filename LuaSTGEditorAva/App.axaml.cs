@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using LuaSTGEditorAva.Input;
 using LuaSTGEditorAva.Services;
 using LuaSTGEditorSharp.Services;
@@ -10,6 +12,8 @@ namespace LuaSTGEditorAva
 {
     public partial class App : Application
     {
+        public App() { Name = "LuaSTG Editor Ava"; }
+
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
@@ -37,6 +41,23 @@ namespace LuaSTGEditorAva
                 EditorAppContext.MainWindow = main;
                 EditorAppContext.MessageNavigator = new AvaloniaMessageNavigator(main);
                 desktop.MainWindow = main;
+                main.Opened += (sender, args) => Dispatcher.UIThread.Post(async () =>
+                    await main.OpenFilesAsync(desktop.Args ?? System.Array.Empty<string>()));
+                var activation = this.TryGetFeature<IActivatableLifetime>();
+                if (activation != null)
+                    activation.Activated += (sender, args) =>
+                    {
+                        if (args is FileActivatedEventArgs files)
+                            Dispatcher.UIThread.Post(async () =>
+                            {
+                                foreach (var file in files.Files)
+                                {
+                                    string path = file.Path.LocalPath;
+                                    await main.OpenFilesAsync(new[] { path });
+                                }
+                                main.Activate();
+                            });
+                    };
             }
 
             base.OnFrameworkInitializationCompleted();

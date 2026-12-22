@@ -7,7 +7,8 @@ namespace LuaSTGEditorAva.Services
 {
     public static class CustomNodeStore
     {
-        public static string Root => Path.Combine(AppContext.BaseDirectory, "CustomNodes");
+        public static string Root => Path.Combine(OperatingSystem.IsMacOS()
+            ? Environment.CurrentDirectory : AppContext.BaseDirectory, "CustomNodes");
 
         public static string InitFile => Path.Combine(Root, "Init.lua");
 

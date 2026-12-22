@@ -9,22 +9,7 @@ namespace LuaSTGEditorSharp.EditorData.Commands.Factory
             if (selected == null || toInsert == null) return null;
             preferred ??= new AfterFac();
 
-            // 1. Default "After" on a container that can take the node as a child:
-            //    user clicked a section header expecting the node to go inside.
-            //    e.g. On shoot() + Create simple bullet, Task + Sentence (via descendant below).
-            //    Only override After (the default mode) so explicit Before/Child/Parent
-            //    choices keep working.
-            if (preferred is AfterFac)
-            {
-                try
-                {
-                    if (selected.ValidateChild(toInsert))
-                        return new InsertAsChildCommand(selected, toInsert);
-                }
-                catch { }
-            }
-
-            // 2. Respect the user's chosen mode first.
+            // 优先遵守用户选择的位置，容器节点也不能把 After 改成 Child。
             try
             {
                 InsertCommand primary = preferred.ValidateAndNewInsert(selected, toInsert);
@@ -32,7 +17,12 @@ namespace LuaSTGEditorSharp.EditorData.Commands.Factory
             }
             catch { }
 
-            // 3. Try direct child of selected.
+            // Before / After 不得回退到内部或其他层级，否则会改变循环等控制流。
+            // 根节点没有同级位置，仍允许在空文档中创建首个子节点。
+            if (selected.Parent != null && (preferred is BeforeFac || preferred is AfterFac))
+                return null;
+
+            // Try direct child of selected.
             if (!(preferred is ChildFac))
             {
                 try

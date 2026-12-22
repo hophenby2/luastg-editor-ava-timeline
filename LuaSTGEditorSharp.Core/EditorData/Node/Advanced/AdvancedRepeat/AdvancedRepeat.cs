@@ -66,6 +66,7 @@ namespace LuaSTGEditorSharp.EditorData.Node.Advanced.AdvancedRepeat
             {
                 yield return a;
             }
+            if (GlobalCompileData.SpellPreviewFilter != null) yield return "--[[ava:step]] ";
             foreach (Tuple<string, string> t in info)
             {
                 yield return t.Item2; // sp2: With + 2 sp.

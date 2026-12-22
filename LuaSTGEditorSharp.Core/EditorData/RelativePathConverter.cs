@@ -70,7 +70,8 @@ namespace LuaSTGEditorSharp.EditorData
         public static bool? IsRelativePath(string path)
         {
             if (string.IsNullOrEmpty(path)) return null;
-            return path[1] != ':';
+            return !Path.IsPathRooted(path) && !(path.Length > 1 && path[1] == ':')
+                && !path.StartsWith("\\");
         }
     }
 }
